@@ -1,19 +1,19 @@
 /**
- * opencode-voice — диктація в OpenCode Desktop через вбудований мікрофон біля Send.
+ * opencode-voice — voice dictation for OpenCode Desktop through the built-in mic next to Send.
  *
- * Новий OpenCode (2.6.x) показує рідну іконку мікрофона в панелі композера лише тоді,
- * коли існує ~/.local/share/hex/local-api.json — файл із портом і токеном локального
- * сервера, який розмовляє протоколом Hex.
+ * OpenCode (2.6.x) shows its native composer mic icon only when
+ * ~/.local/share/hex/local-api.json exists — a file with the port and token of a local
+ * server speaking the Hex protocol.
  *
- * Цей серверний плагін сам піднімає такий локальний сервер:
- *   - пише ~/.local/share/hex/local-api.json (і прибирає його при виході/вивантаженні);
- *   - POST /dictations починає запис через pw-record (PipeWire) у WAV 16 kHz mono;
- *   - finish зупиняє запис, вирізає паузи/тишу (RMS-детекція, як у старому плагіні),
- *     відправляє WAV у Groq (whisper-large-v3) і повертає транскрипт;
- *   - cancel зупиняє запис і видаляє файл.
+ * This server plugin starts such a local server itself:
+ *   - writes ~/.local/share/hex/local-api.json (and removes it on exit/unload);
+ *   - POST /dictations starts recording via pw-record (PipeWire) into a 16 kHz mono WAV;
+ *   - finish stops recording, trims pauses/silence (RMS detection), sends the WAV to
+ *     Groq (whisper-large-v3) and returns the transcript;
+ *   - cancel stops recording and deletes the file.
  *
- * UI (іконка, вставка тексту в позицію курсора, спінер, помилки) малює сам OpenCode.
- * Без Hex, без локальних моделей.
+ * The UI (icon, inserting text at the caret, spinner, errors) is drawn by OpenCode itself.
+ * No Hex, no local models.
  */
 import { Plugin } from "@opencode/plugin"
 import { createServer } from "http"
@@ -66,7 +66,7 @@ function readBody(req, limit = 1 << 20) {
 }
 
 /* ------------------------------------------------------------------ */
-/* WAV: вирізання пауз/вдихів (порт логіки старого gui-experimental.js) */
+/* WAV: trimming pauses/breaths (port of the old gui-experimental.js logic) */
 /* ------------------------------------------------------------------ */
 
 function parseWav(wav) {
@@ -124,7 +124,7 @@ function encodeWav(samples, rate) {
 }
 
 /**
- * Повертає WAV лише з мовленням або null, якщо мовлення не знайдено.
+ * Returns a WAV containing speech only, or null if no speech was found.
  */
 function trimSilence(wav) {
   const parsed = parseWav(wav)
@@ -135,7 +135,7 @@ function trimSilence(wav) {
   const data = new Float32Array(nSamples)
   for (let i = 0; i < nSamples; i++) data[i] = wav.readInt16LE(dataOff + i * 2) / 32768
 
-  const frame = Math.max(1, Math.round(rate * 0.02)) // 20 мс
+  const frame = Math.max(1, Math.round(rate * 0.02)) // 20 ms
   const n = Math.floor(data.length / frame)
   if (n < 3) return null
 
@@ -154,8 +154,8 @@ function trimSilence(wav) {
   const floor = sorted[Math.floor(n * 0.1)] ?? 0
   const threshold = Math.max(0.0035, floor * 4, 1e-4)
 
-  const PAD = 6 // 120 мс запасу навколо мовлення
-  const GAP = 18 // паузи до ~360 мс вважаємо частиною мовлення
+  const PAD = 6 // 120 ms padding around speech
+  const GAP = 18 // pauses up to ~360 ms count as part of speech
 
   const speech = new Array(n)
   for (let i = 0; i < n; i++) speech[i] = rms[i] > threshold
@@ -209,7 +209,7 @@ function trimSilence(wav) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Запис із мікрофона                                                  */
+/* Microphone recording                                               */
 /* ------------------------------------------------------------------ */
 
 function startCapture(d, res) {
@@ -306,7 +306,7 @@ async function finishCapture(d, cap) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Локальний HTTP-сервер (протокол Hex local API)                      */
+/* Local HTTP server (Hex local API protocol)                         */
 /* ------------------------------------------------------------------ */
 
 async function handleRequest(d, req, res) {
