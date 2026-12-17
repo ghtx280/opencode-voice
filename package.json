@@ -1,0 +1,11 @@
+{
+  "name": "opencode-voice",
+  "version": "0.2.0",
+  "description": "Linux dictation bridge for OpenCode Desktop: native mic button next to Send, Groq whisper-large-v3 transcription.",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./index.ts"
+  },
+  "license": "MIT"
+}
